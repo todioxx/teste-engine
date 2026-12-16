@@ -1,9 +1,10 @@
 import { avatarFrame, type Facing } from "./avatarSprite";
+import { FLOOR_TILE_DATA } from "./floorTile";
 import { W, H, ITEMS, START, occupied, cells, dimensions, rotateItem, moveItem, inside, type Item } from "./world";
 
 type Point = { x: number; y: number };
 type Screen = { x: number; y: number };
-const TW = 48, TH = 24, SPEED = 3.6;
+const TW = 48, TH = 24, SPEED = 4.4;
 const ORIGIN = { x: 400, y: 110 };
 const key = (p: Point) => p.x + "," + p.y;
 const iso = (x: number, y: number): Screen => ({
@@ -15,6 +16,8 @@ canvas.width = 800;
 canvas.height = 540;
 canvas.style.cssText = "width:100%;height:100%;object-fit:contain;image-rendering:pixelated;touch-action:none;display:block";
 const ctx = canvas.getContext("2d")!;
+const floorTileImage = new Image();
+floorTileImage.src = FLOOR_TILE_DATA;
 ctx.imageSmoothingEnabled = false;
 
 function rect(x: number, y: number, w: number, h: number, color: string) {
@@ -37,28 +40,43 @@ function tile(x: number, y: number, color: string) {
   polygon([{x:p.x,y:p.y},{x:p.x+24,y:p.y+12},{x:p.x,y:p.y+24},{x:p.x-24,y:p.y+12}],color,"#806e76");
 }
 function findPath(start: Point, end: Point): Point[] {
-  const blocked=occupied();
+  const blocked = occupied();
   if (!inside(end.x,end.y) || blocked.has(key(end))) return [];
-  const queue: Point[] = [start];
-  const previous = new Map<string,Point|null>([[key(start),null]]);
-  for (let i=0;i<queue.length;i++) {
-    const p=queue[i];
-    if (key(p)===key(end)) break;
-    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      const n={x:p.x+dx,y:p.y+dy};
-      if (inside(n.x,n.y) && !blocked.has(key(n)) && !previous.has(key(n))) {
-        previous.set(key(n),p);queue.push(n);
+  const directions = [
+    [1,0,1],[-1,0,1],[0,1,1],[0,-1,1],
+    [1,1,Math.SQRT2],[1,-1,Math.SQRT2],
+    [-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]
+  ] as const;
+  const heuristic=(p:Point)=>{const dx=Math.abs(end.x-p.x),dy=Math.abs(end.y-p.y);return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy);};
+  const open:Point[]=[start];
+  const previous=new Map<string,Point|null>([[key(start),null]]);
+  const scores=new Map<string,number>([[key(start),0]]);
+  const closed=new Set<string>();
+  while(open.length){
+    let best=0;
+    for(let i=1;i<open.length;i++){
+      const a=open[i],b=open[best];
+      if((scores.get(key(a))??Infinity)+heuristic(a)<(scores.get(key(b))??Infinity)+heuristic(b))best=i;
+    }
+    const current=open.splice(best,1)[0];
+    if(key(current)===key(end)){
+      const result:Point[]=[];let p:Point|null=end;
+      while(p&&key(p)!==key(start)){result.unshift(p);p=previous.get(key(p))??null;}
+      return result;
+    }
+    closed.add(key(current));
+    for(const [dx,dy,cost] of directions){
+      const next={x:current.x+dx,y:current.y+dy};
+      if(!inside(next.x,next.y)||blocked.has(key(next))||closed.has(key(next)))continue;
+      if(dx!==0&&dy!==0&&(blocked.has(key({x:current.x+dx,y:current.y}))||blocked.has(key({x:current.x,y:current.y+dy}))))continue;
+      const score=(scores.get(key(current))??Infinity)+cost;
+      if(score<(scores.get(key(next))??Infinity)){
+        previous.set(key(next),current);scores.set(key(next),score);
+        if(!open.some(p=>key(p)===key(next)))open.push(next);
       }
     }
   }
-  if (!previous.has(key(end))) return [];
-  const result:Point[]=[];
-  let current:Point|null=end;
-  while (current && key(current)!==key(start)) {
-    result.unshift(current);
-    current=previous.get(key(current))??null;
-  }
-  return result;
+  return [];
 }
 function furniture(item: Item, player: Point) {
   // Every object uses the exact same tile anchor as the floor.
@@ -169,7 +187,8 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
         if(!next)break;
         destination=next;
         const dx=destination.x-player.x,dy=destination.y-player.y;
-        facing=dx>0?"se":dx<0?"nw":dy>0?"sw":"ne";
+        const screenX=dx-dy,screenY=dx+dy;
+        facing=Math.abs(screenX)>Math.abs(screenY)?(screenX>0?"se":"nw"):(screenY>0?"sw":"ne");
         moving=true;
       }
       const dx=destination.x-player.x,dy=destination.y-player.y;
@@ -196,12 +215,16 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
     ctx.font="bold 18px monospace";ctx.fillStyle="#f1d7aa";ctx.fillText("BIBLIOTECA CENTRAL",25,38);
     ctx.font="12px monospace";ctx.fillStyle="#a9a7c4";ctx.fillText("Um mundo de historias para explorar",25,60);
     for(let s=0;s<W+H-1;s++)for(let x=0;x<W;x++){
-      const y=s-x;if(y>=0&&y<H)tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");
+      const y=s-x;if(y<0||y>=H)continue;
+      const p=iso(x,y);
+      if(floorTileImage.complete&&floorTileImage.naturalWidth>0){
+        ctx.drawImage(floorTileImage,Math.round(p.x-30),Math.round(p.y-4),60,34);
+      }else{tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");}
     }
     if(hover&&inside(hover.x,hover.y)&&!occupied().has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
     const entities=[
       ...ITEMS.map(item=>({depth:Math.max(...cells(item).map(c=>c.x+c.y))+0.01,render:()=>furniture(item,player)})),
-      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*7)%4:0)}
+      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*9)%4:0)}
     ];
     entities.sort((a,b)=>a.depth-b.depth).forEach(e=>e.render());
     rect(0,498,800,42,"#242438");
