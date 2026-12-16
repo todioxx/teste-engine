@@ -18,3 +18,24 @@ export function occupied(items:Item[]=ITEMS){return new Set(items.flatMap(i=>cel
 export function canPlace(item:Item,items:Item[]=ITEMS){const other=occupied(items.filter(i=>i.id!==item.id));return cells(item).every(p=>inside(p.x,p.y)&&!other.has(p.x+","+p.y)&&!(p.x===START.x&&p.y===START.y));}
 export function rotateItem(id:string){const item=ITEMS.find(i=>i.id===id);if(!item)return false;const old=item.rotation;item.rotation=((old+1)%4) as Direction;if(!canPlace(item)){item.rotation=old;return false;}return true;}
 export function moveItem(id:string,x:number,y:number){const item=ITEMS.find(i=>i.id===id);if(!item)return false;const old={x:item.x,y:item.y};item.x=x;item.y=y;if(!canPlace(item)){Object.assign(item,old);return false;}return true;}
+
+export function addItem(kind:Item["kind"]):Item|null{
+  const presets:Record<Item["kind"],{width:number;depth:number;title:string;text:string}>={
+    shelf:{width:2,depth:1,title:"Nova estante",text:"Estante adicionada à biblioteca."},
+    desk:{width:2,depth:2,title:"Nova mesa",text:"Mesa adicionada à biblioteca."},
+    portal:{width:1,depth:1,title:"Novo portal",text:"Portal adicionado à biblioteca."},
+    plant:{width:1,depth:1,title:"Nova planta",text:"Planta adicionada à biblioteca."}
+  };
+  const p=presets[kind];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const item:Item={id:"item-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),x,y,kind,...p,rotation:0};
+    if(canPlace(item)){ITEMS.push(item);return item;}
+  }
+  return null;
+}
+export function deleteItem(id:string){
+  const index=ITEMS.findIndex(i=>i.id===id);
+  if(index<0)return false;
+  ITEMS.splice(index,1);
+  return true;
+}
