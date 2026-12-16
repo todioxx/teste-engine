@@ -62,7 +62,19 @@ function findPath(start: Point, end: Point): Point[] {
     if(key(current)===key(end)){
       const result:Point[]=[];let p:Point|null=end;
       while(p&&key(p)!==key(start)){result.unshift(p);p=previous.get(key(p))??null;}
-      return result;
+      // Remove pontos intermediarios na mesma direcao: o avatar percorre
+      // segmentos maiores e nao parece parar a cada quadrante do grid.
+      const smooth:Point[]=[];
+      for(const point of result){
+        if(smooth.length>=2){
+          const a=smooth[smooth.length-2],b=smooth[smooth.length-1];
+          const d1={x:b.x-a.x,y:b.y-a.y};
+          const d2={x:point.x-b.x,y:point.y-b.y};
+          if(d1.x===d2.x&&d1.y===d2.y){smooth[smooth.length-1]=point;continue;}
+        }
+        smooth.push(point);
+      }
+      return smooth;
     }
     closed.add(key(current));
     for(const [dx,dy,cost] of directions){
@@ -218,13 +230,15 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
       const y=s-x;if(y<0||y>=H)continue;
       const p=iso(x,y);
       if(floorTileImage.complete&&floorTileImage.naturalWidth>0){
-        ctx.drawImage(floorTileImage,Math.round(p.x-24),Math.round(p.y-1),48,32);
+        // O asset tem margens transparentes: ampliamos para que a area visivel
+        // cubra exatamente o losango e sobreponha a borda sem deixar frestas.
+        ctx.drawImage(floorTileImage,Math.round(p.x-31),Math.round(p.y-7),63,37);
       }else{tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");}
     }
     if(hover&&inside(hover.x,hover.y)&&!occupied().has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
     const entities=[
       ...ITEMS.map(item=>({depth:Math.max(...cells(item).map(c=>c.x+c.y))+0.01,render:()=>furniture(item,player)})),
-      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*12)%4:0)}
+      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*7)%4:0)}
     ];
     entities.sort((a,b)=>a.depth-b.depth).forEach(e=>e.render());
     rect(0,498,800,42,"#242438");
