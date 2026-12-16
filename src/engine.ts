@@ -19,13 +19,7 @@ const ctx = canvas.getContext("2d")!;
 const floorTileImage = new Image();
 let floorTexture: CanvasPattern | null = null;
 floorTileImage.onload = () => {
-  const texture = document.createElement("canvas");
-  texture.width = 32;
-  texture.height = 24;
-  const textureContext = texture.getContext("2d")!;
-  textureContext.imageSmoothingEnabled = false;
-  textureContext.drawImage(floorTileImage, 32, 18, 32, 24, 0, 0, 32, 24);
-  floorTexture = ctx.createPattern(texture, "repeat");
+  floorTexture = ctx.createPattern(floorTileImage, "repeat");
 };
 floorTileImage.src = FLOOR_TILE_DATA;
 ctx.imageSmoothingEnabled = false;
