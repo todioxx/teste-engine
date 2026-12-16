@@ -262,6 +262,7 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
     addFurniture(kind:Item["kind"]){const item=addItem(kind);if(item){selectedId=item.id;onInteract({...item,title:"Móvel adicionado",text:"Clique em outra casa do piso para posicionar."});}return item;},
     deleteSelected(){if(!selectedId)return false;const id=selectedId;selectedId=null;const ok=deleteItem(id);if(ok)onInteract({id,x:0,y:0,kind:"plant",width:1,depth:1,rotation:0,title:"Móvel removido",text:"O objeto foi removido da sala."});return ok;},
     clearSelection(){selectedId=null;},
+    getSelected(){return ITEMS.find(i=>i.id===selectedId)??null;},
     rotate(id:string){return rotateItem(id);},
     moveFurniture(id:string,x:number,y:number){return moveItem(id,x,y);},
     reset(){player={...START};destination={...START};route=[];moving=false;distanceWalked=0;},
