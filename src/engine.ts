@@ -1,5 +1,5 @@
 import { avatarFrame, type Facing } from "./avatarSprite";
-import { W, H, ITEMS, START, blocked, inside, type Item } from "./world";
+import { W, H, ITEMS, START, occupied, cells, dimensions, rotateItem, moveItem, inside, type Item } from "./world";
 
 type Point = { x: number; y: number };
 type Screen = { x: number; y: number };
@@ -37,6 +37,7 @@ function tile(x: number, y: number, color: string) {
   polygon([{x:p.x,y:p.y},{x:p.x+24,y:p.y+12},{x:p.x,y:p.y+24},{x:p.x-24,y:p.y+12}],color,"#806e76");
 }
 function findPath(start: Point, end: Point): Point[] {
+  const blocked=occupied();
   if (!inside(end.x,end.y) || blocked.has(key(end))) return [];
   const queue: Point[] = [start];
   const previous = new Map<string,Point|null>([[key(start),null]]);
@@ -61,7 +62,10 @@ function findPath(start: Point, end: Point): Point[] {
 }
 function furniture(item: Item, player: Point) {
   // Every object uses the exact same tile anchor as the floor.
-  const p=iso(item.x,item.y);
+  const footprint=cells(item);
+  const positions=footprint.map(c=>iso(c.x,c.y));
+  const center={x:positions.reduce((s,p)=>s+p.x,0)/positions.length,y:positions.reduce((s,p)=>s+p.y,0)/positions.length};
+  const p=center;
   const foot={x:p.x,y:p.y+12};
   const top={x:foot.x,y:foot.y-38};
   if(item.kind==="shelf") {
@@ -72,7 +76,7 @@ function furniture(item: Item, player: Point) {
     const frontOnRight=towardX ? faceX>=0 : faceY<0;
     const left={x:top.x-20,y:top.y+10}, right={x:top.x+20,y:top.y+10};
     const back={x:top.x,y:top.y};
-    const near={x:top.x,y:top.y+20};
+    const near={x:left.x+right.x-top.x,y:left.y+right.y-top.y};
     const base=(q:Screen)=>({x:q.x,y:q.y+38});
     polygon([back,right,near,left],"#b98766");
     // Side panels with real volume along the isometric axes.
@@ -137,8 +141,11 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
   }
   function click(e:PointerEvent) {
     const p=pick(e.clientX,e.clientY);
-    const item=ITEMS.find(i=>i.x===p.x&&i.y===p.y);
-    if(item){onInteract(item);return;}
+    const item=ITEMS.find(i=>cells(i).some(c=>c.x===p.x&&c.y===p.y));
+    if(item){
+      if(e.shiftKey){const ok=rotateItem(item.id);onInteract({...item,title:ok?"Móvel girado":"Rotação bloqueada",text:ok?"Orientação atualizada.":"Não há espaço livre para girar."});return;}
+      onInteract(item);return;
+    }
     walkTo(p);
   }
   function pointer(e:PointerEvent){hover=pick(e.clientX,e.clientY);}
@@ -191,18 +198,20 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
     for(let s=0;s<W+H-1;s++)for(let x=0;x<W;x++){
       const y=s-x;if(y>=0&&y<H)tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");
     }
-    if(hover&&inside(hover.x,hover.y)&&!blocked.has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
+    if(hover&&inside(hover.x,hover.y)&&!occupied().has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
     const entities=[
-      ...ITEMS.map(item=>({depth:item.x+item.y+0.01,render:()=>furniture(item,player)})),
+      ...ITEMS.map(item=>({depth:Math.max(...cells(item).map(c=>c.x+c.y))+0.01,render:()=>furniture(item,player)})),
       {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*7)%4:0)}
     ];
     entities.sort((a,b)=>a.depth-b.depth).forEach(e=>e.render());
     rect(0,498,800,42,"#242438");
     ctx.font="13px monospace";ctx.fillStyle="#e4d7c8";
-    ctx.fillText("Clique para andar • Clique nos objetos • WASD / setas",18,523);
+    ctx.fillText("Andar: clique/WASD • Girar móvel: Shift+clique",18,523);
   }
   raf=requestAnimationFrame(draw);
   return {
+    rotate(id:string){return rotateItem(id);},
+    moveFurniture(id:string,x:number,y:number){return moveItem(id,x,y);},
     reset(){player={...START};destination={...START};route=[];moving=false;distanceWalked=0;},
     destroy(){alive=false;cancelAnimationFrame(raf);canvas.removeEventListener("pointerdown",click);canvas.removeEventListener("pointermove",pointer);window.removeEventListener("keydown",keydown);canvas.remove();}
   };
