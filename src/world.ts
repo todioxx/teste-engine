@@ -19,17 +19,25 @@ export function canPlace(item:Item,items:Item[]=ITEMS){const other=occupied(item
 export function rotateItem(id:string){const item=ITEMS.find(i=>i.id===id);if(!item)return false;const old=item.rotation;item.rotation=((old+1)%4) as Direction;if(!canPlace(item)){item.rotation=old;return false;}return true;}
 export function moveItem(id:string,x:number,y:number){const item=ITEMS.find(i=>i.id===id);if(!item)return false;const old={x:item.x,y:item.y};item.x=x;item.y=y;if(!canPlace(item)){Object.assign(item,old);return false;}return true;}
 
+const PRESETS:Record<Item["kind"],{width:number;depth:number;title:string;text:string}>={
+  shelf:{width:2,depth:1,title:"Nova estante",text:"Estante adicionada à biblioteca."},
+  desk:{width:2,depth:2,title:"Nova mesa",text:"Mesa adicionada à biblioteca."},
+  portal:{width:1,depth:1,title:"Novo portal",text:"Portal adicionado à biblioteca."},
+  plant:{width:1,depth:1,title:"Nova planta",text:"Planta adicionada à biblioteca."}
+};
+export function previewItem(kind:Item["kind"],x:number,y:number):Item{
+  return {id:"preview",x,y,kind,...PRESETS[kind],rotation:0};
+}
+export function addItemAt(kind:Item["kind"],x:number,y:number):Item|null{
+  const item:Item={...previewItem(kind,x,y),id:"item-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)};
+  if(!canPlace(item))return null;
+  ITEMS.push(item);
+  return item;
+}
 export function addItem(kind:Item["kind"]):Item|null{
-  const presets:Record<Item["kind"],{width:number;depth:number;title:string;text:string}>={
-    shelf:{width:2,depth:1,title:"Nova estante",text:"Estante adicionada à biblioteca."},
-    desk:{width:2,depth:2,title:"Nova mesa",text:"Mesa adicionada à biblioteca."},
-    portal:{width:1,depth:1,title:"Novo portal",text:"Portal adicionado à biblioteca."},
-    plant:{width:1,depth:1,title:"Nova planta",text:"Planta adicionada à biblioteca."}
-  };
-  const p=presets[kind];
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-    const item:Item={id:"item-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),x,y,kind,...p,rotation:0};
-    if(canPlace(item)){ITEMS.push(item);return item;}
+    const item=addItemAt(kind,x,y);
+    if(item)return item;
   }
   return null;
 }
