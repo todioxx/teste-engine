@@ -4,7 +4,7 @@ import { W, H, ITEMS, START, occupied, cells, dimensions, rotateItem, moveItem, 
 
 type Point = { x: number; y: number };
 type Screen = { x: number; y: number };
-const TW = 48, TH = 24, SPEED = 4.4;
+const TW = 48, TH = 24, SPEED = 2.6;
 const ORIGIN = { x: 400, y: 110 };
 const key = (p: Point) => p.x + "," + p.y;
 const iso = (x: number, y: number): Screen => ({
@@ -218,13 +218,13 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
       const y=s-x;if(y<0||y>=H)continue;
       const p=iso(x,y);
       if(floorTileImage.complete&&floorTileImage.naturalWidth>0){
-        ctx.drawImage(floorTileImage,Math.round(p.x-30),Math.round(p.y-4),60,34);
+        ctx.drawImage(floorTileImage,Math.round(p.x-24),Math.round(p.y-1),48,32);
       }else{tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");}
     }
     if(hover&&inside(hover.x,hover.y)&&!occupied().has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
     const entities=[
       ...ITEMS.map(item=>({depth:Math.max(...cells(item).map(c=>c.x+c.y))+0.01,render:()=>furniture(item,player)})),
-      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*9)%4:0)}
+      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*12)%4:0)}
     ];
     entities.sort((a,b)=>a.depth-b.depth).forEach(e=>e.render());
     rect(0,498,800,42,"#242438");
