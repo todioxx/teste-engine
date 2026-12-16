@@ -13,3 +13,24 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 .toolbar-divider{width:1px;height:28px;background:#62566e;margin:0 5px}
 .editor-toolbar .danger{background:#733b50;border-color:#291d30}
 @media(max-width:600px){.editor-toolbar button{flex:1 1 42%}.toolbar-divider{display:none}}
+
+.editor-tabs{display:flex;gap:6px;margin-top:14px;border-bottom:2px solid #51475d}
+.editor-tabs .tab{border:2px solid #51475d;border-bottom:0;background:#211f32;color:#aaa6ba;box-shadow:none;padding:10px 18px}
+.editor-tabs .tab.active{background:#3a3355;color:#f3d39b;border-color:#b99a78}
+.asset-panel{padding:16px;background:#272638;border:2px solid #51475d;border-top:0}
+.asset-panel.hidden{display:none}
+.asset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.asset-heading p{margin:4px 0 0;color:#aaa6ba;font-size:12px}
+.asset-count{font:700 10px monospace;color:#c5a9db}
+.asset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.asset-card{display:flex;flex-direction:column;align-items:center;gap:5px;background:#1b1a2b;border:2px solid #554967;box-shadow:2px 2px 0 #0b0a12;padding:10px 6px;color:#eee8df;min-width:0}
+.asset-card:hover,.asset-card.active{background:#39304d;border-color:#e4c18a}
+.asset-card small{font-size:10px;color:#aaa6ba}
+.asset-preview{height:52px;width:100%;display:grid;place-items:center;font-size:32px;text-shadow:2px 2px #171827}
+.shelf-preview{color:#e6b87b;background:linear-gradient(90deg,#644158,#ad765e,#68475c)}
+.desk-preview{color:#e0ad76;background:linear-gradient(135deg,#74516a,#c58d62)}
+.plant-preview{color:#79bd8b;background:linear-gradient(135deg,#294c42,#47775c)}
+.portal-preview{color:#83e7dc;background:linear-gradient(135deg,#49376e,#8a65ac)}
+.placement-hint{margin-top:12px;padding:9px;background:#1b1a2b;color:#c8bed0;font-size:11px;border-left:3px solid #79bd8b}
+.editor-toolbar{margin-top:10px}
+@media(max-width:600px){.asset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-heading{align-items:flex-start;flex-direction:column}}
