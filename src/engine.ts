@@ -147,56 +147,84 @@ function findPath(start: Point, end: Point): Point[] {
   return [];
 }
 function furniture(item: Item, player: Point) {
-  // Every object uses the exact same tile anchor as the floor.
-  const footprint=cells(item);
-  const positions=footprint.map(c=>iso(c.x,c.y));
-  const center={x:positions.reduce((s,p)=>s+p.x,0)/positions.length,y:positions.reduce((s,p)=>s+p.y,0)/positions.length};
-  const p=center;
-  const foot={x:p.x,y:p.y+12};
-  const top={x:foot.x,y:foot.y-38};
-  if(item.kind==="shelf") {
-    // The bookcase faces the character: choose the visible isometric side
-    // according to the avatar's relative position, not the screen camera.
-    const faceX=player.x-item.x, faceY=player.y-item.y;
-    const towardX=Math.abs(faceX)>=Math.abs(faceY);
-    const frontOnRight=towardX ? faceX>=0 : faceY<0;
-    const left={x:top.x-20,y:top.y+10}, right={x:top.x+20,y:top.y+10};
-    const back={x:top.x,y:top.y};
-    const near={x:left.x+right.x-top.x,y:left.y+right.y-top.y};
-    const base=(q:Screen)=>({x:q.x,y:q.y+38});
-    polygon([back,right,near,left],"#b98766");
-    // Side panels with real volume along the isometric axes.
-    polygon([frontOnRight?right:left,near,base(near),base(frontOnRight?right:left)],"#65435b");
-    polygon([back,frontOnRight?left:right,base(frontOnRight?left:right),base(back)],"#81536a");
-    const a=frontOnRight?right:left;
-    const b=near;
-    polygon([a,b,base(b),base(a)],"#ae765e","#30263b");
-    // Books follow the perspective of the chosen face.
-    for(let row=0;row<3;row++){
-      for(let col=0;col<5;col++){
-        const t=(col+0.5)/5;
-        const xx=a.x+(b.x-a.x)*t;
-        const yy=a.y+(b.y-a.y)*t+5+row*10;
-        rect(xx-2,yy,3,7,["#e9c080","#79b5ad","#d889a3","#e7db91","#7e9ac7"][(col+row)%5]);
+  const { w, h } = dimensions(item);
+  // Centro geometrico exato da area ocupada pela matriz.
+  const p = iso(item.x + (w - 1) / 2, item.y + (h - 1) / 2);
+  const halfW = (w + h) * 12;
+  const halfH = (w + h) * 6;
+  const top = [
+    { x: p.x, y: p.y - halfH },
+    { x: p.x + halfW, y: p.y },
+    { x: p.x, y: p.y + halfH },
+    { x: p.x - halfW, y: p.y }
+  ];
+  const floor = top.map(q => ({ x: q.x, y: q.y + 8 }));
+  const height = item.kind === "shelf" ? 42 : item.kind === "portal" ? 40 : item.kind === "desk" ? 13 : 20;
+
+  // Sombra e base acompanham toda a pegada do objeto.
+  polygon(floor, "rgba(30,20,30,0.22)", "#4b3b43");
+
+  if (item.kind === "shelf") {
+    const upper = top.map(q => ({ x: q.x, y: q.y - height }));
+    // Rotacao fixa do objeto: 0/2 e 1/3 alternam a face frontal.
+    const frontA = item.rotation % 2 === 0 ? 1 : 0;
+    const frontB = item.rotation % 2 === 0 ? 2 : 1;
+    const backA = (frontA + 1) % 4;
+    const backB = (frontB + 1) % 4;
+
+    polygon([top[0], top[1], upper[1], upper[0]], "#81536a", "#30263b");
+    polygon([top[1], top[2], upper[2], upper[1]], "#65435b", "#30263b");
+    polygon(upper, "#b98766", "#30263b");
+
+    const a = upper[frontA];
+    const b = upper[frontB];
+    const lowerA = top[frontA];
+    const lowerB = top[frontB];
+    polygon([a, b, lowerB, lowerA], "#ae765e", "#30263b");
+
+    // Lombadas desenhadas dentro da face, respeitando o tamanho real.
+    const dx = (b.x - a.x) / 5;
+    const dy = (b.y - a.y) / 5;
+    const palette = ["#e9c080", "#79b5ad", "#d889a3", "#e7db91", "#7e9ac7"];
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 5; col++) {
+        const t = (col + 0.5) / 5;
+        const x = a.x + dx * col + dx * 0.2;
+        const y = a.y + dy * t + 5 + row * 10;
+        rect(x, y, Math.max(2, Math.abs(dx) * 0.55), 7, palette[(col + row) % palette.length]);
       }
     }
-  } else if(item.kind==="desk") {
-    const a={x:p.x,y:p.y-9},b={x:p.x+20,y:p.y+1},c={x:p.x,y:p.y+11},d={x:p.x-20,y:p.y+1};
-    rect(p.x-13,p.y+8,4,18,"#68435a");rect(p.x+10,p.y+8,4,18,"#68435a");
-    polygon([a,b,c,d],"#d9a16d");
-    polygon([d,c,{x:c.x,y:c.y+5},{x:d.x,y:d.y+5}],"#88556a");
-    polygon([b,c,{x:c.x,y:c.y+5},{x:b.x,y:b.y+5}],"#a86c60");
-  } else if(item.kind==="portal") {
-    rect(foot.x-13,foot.y-42,26,42,"#382e53");
-    rect(foot.x-10,foot.y-39,20,35,"#8a65ac");
-    rect(foot.x-6,foot.y-34,12,27,"#65c3ba");
-    rect(foot.x-3,foot.y-30,6,20,"#a0f2d8");
+  } else if (item.kind === "desk") {
+    // Tampo ocupa a area completa de 2x2 ou a dimensao configurada.
+    const legs = [
+      { x: p.x, y: p.y - halfH + 5 },
+      { x: p.x + halfW - 5, y: p.y },
+      { x: p.x, y: p.y + halfH - 5 },
+      { x: p.x - halfW + 5, y: p.y }
+    ];
+    for (const leg of legs) rect(leg.x - 2, leg.y + 4, 4, 19, "#68435a");
+    polygon(top.map(q => ({ x: q.x, y: q.y - 9 })), "#d9a16d", "#49313f");
+    polygon(
+      [
+        { x: top[1].x, y: top[1].y - 9 },
+        { x: top[2].x, y: top[2].y - 9 },
+        { x: top[2].x, y: top[2].y - 3 },
+        { x: top[1].x, y: top[1].y - 3 }
+      ],
+      "#a86c60"
+    );
+  } else if (item.kind === "portal") {
+    rect(p.x - 13, p.y - 42, 26, 42, "#382e53");
+    rect(p.x - 10, p.y - 39, 20, 35, "#8a65ac");
+    rect(p.x - 6, p.y - 34, 12, 27, "#65c3ba");
+    rect(p.x - 3, p.y - 30, 6, 20, "#a0f2d8");
   } else {
-    rect(foot.x-3,foot.y-6,6,16,"#8b6654");
-    rect(foot.x-13,foot.y-25,26,21,"#376f60");
-    rect(foot.x-9,foot.y-31,18,18,"#64a17b");
+    rect(p.x - 3, p.y - 6, 6, 16, "#8b6654");
+    rect(p.x - 13, p.y - 25, 26, 21, "#376f60");
+    rect(p.x - 9, p.y - 31, 18, 18, "#64a17b");
   }
 }
+
 function drawAvatar(pos:Point,face:Facing,phase:number) {
   const p=iso(pos.x,pos.y);
   // Pixel shadow attached to the same floor position.
