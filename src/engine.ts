@@ -1,32 +1,209 @@
-import {avatarFrame,type Facing} from "./avatarSprite";
-import {W,H,ITEMS,START,blocked,inside,type Item} from "./world";
-type Point={x:number;y:number};
-const TILE_W=48,TILE_H=24;
-const key=(p:Point)=>p.x+","+p.y;
-const canvas=document.createElement("canvas");
-canvas.width=800;canvas.height=540;canvas.style.cssText="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;touch-action:none;display:block";
-const ctx=canvas.getContext("2d")!;
-ctx.imageSmoothingEnabled=false;
-const origin={x:400,y:110};
-function iso(x:number,y:number){return {x:origin.x+(x-y)*TILE_W/2,y:origin.y+(x+y)*TILE_H/2};}
-function diamond(x:number,y:number,fill:string,stroke="#554b65"){const p=iso(x,y);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+24,p.y+12);ctx.lineTo(p.x,p.y+24);ctx.lineTo(p.x-24,p.y+12);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.stroke();}
-function rect(x:number,y:number,w:number,h:number,color:string){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
-function path(start:Point,end:Point):Point[]{if(!inside(end.x,end.y)||blocked.has(key(end)))return [];const q=[start],prev=new Map<string,Point|null>([[key(start),null]]);for(let i=0;i<q.length;i++){const p=q[i];if(key(p)===key(end))break;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n={x:p.x+dx,y:p.y+dy};if(inside(n.x,n.y)&&!blocked.has(key(n))&&!prev.has(key(n))){prev.set(key(n),p);q.push(n);}}}if(!prev.has(key(end)))return [];const out:Point[]=[];let cur:Point|null=end;while(cur&&key(cur)!==key(start)){out.unshift(cur);cur=prev.get(key(cur))??null;}return out;}
-function furniture(item:Item){const p=iso(item.x,item.y);const x=p.x,y=p.y+12;if(item.kind==="shelf"){rect(x-16,y-42,32,45,"#55334c");rect(x-13,y-39,26,35,"#aa7157");for(let i=0;i<3;i++){rect(x-11,y-36+i*11,22,8,"#443b62");for(let j=0;j<5;j++)rect(x-10+j*4,y-35+i*11,3,7,["#e7ad70","#79b6b1","#c883a0","#e0cf83"][((i+j)%4)]);}}else if(item.kind==="desk"){rect(x-16,y-9,32,10,"#c58b5f");rect(x-13,y+1,4,13,"#68435a");rect(x+9,y+1,4,13,"#68435a");rect(x-6,y-13,14,5,"#f0dcab");}else if(item.kind==="portal"){rect(x-13,y-38,26,42,"#8063b1");rect(x-9,y-34,18,34,"#332b62");rect(x-5,y-29,10,23,"#70c5c0");}else{rect(x-3,y-2,6,13,"#9c6d59");rect(x-13,y-23,26,24,"#417c66");rect(x-8,y-30,16,15,"#5ca080");}}
-function avatar(x:number,y:number,phase:number,facing:Facing){const p=iso(x,y);const frame=avatarFrame(facing,phase);ctx.drawImage(frame,Math.round(p.x-20),Math.round(p.y-45),40,72);}
-export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void){host.appendChild(canvas);let player={...START},route:Point[]=[],hover:Point|null=null,last=0,walk=0,facing:Facing="se",moving=false;const pick=(clientX:number,clientY:number)=>{const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/800,r.height/540);const ox=(r.width-800*scale)/2,oy=(r.height-540*scale)/2;const sx=(clientX-r.left-ox)/scale-origin.x,sy=(clientY-r.top-oy)/scale-origin.y-12;const a=sx/24,b=sy/12;return {x:Math.floor((a+b)/2+0.5),y:Math.floor((b-a)/2+0.5)};};
-const click=(e:PointerEvent)=>{const p=pick(e.clientX,e.clientY);const item=ITEMS.find(i=>i.x===p.x&&i.y===p.y);if(item){onInteract(item);return;}route=path(player,p);moving=route.length>0;};
-const move=(e:KeyboardEvent)=>{const dirs:Record<string,Point>={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0}};const d=dirs[e.key];if(!d)return;if(["INPUT","TEXTAREA"].includes((e.target as HTMLElement)?.tagName))return;e.preventDefault();route=path(player,{x:player.x+d.x,y:player.y+d.y});moving=route.length>0;};
-const pointer=(e:PointerEvent)=>{hover=pick(e.clientX,e.clientY);};
-canvas.addEventListener("pointerdown",click);canvas.addEventListener("pointermove",pointer);window.addEventListener("keydown",move);
-let frame=0,alive=true;
-function draw(t:number){if(!alive)return;frame=requestAnimationFrame(draw);ctx.clearRect(0,0,800,540);rect(0,0,800,540,"#19192b");rect(0,0,800,105,"#27263e");rect(0,105,800,4,"#d4a16f");
-ctx.font="bold 18px monospace";ctx.fillStyle="#f1d7aa";ctx.fillText("BIBLIOTECA CENTRAL",25,38);ctx.font="12px monospace";ctx.fillStyle="#a9a7c4";ctx.fillText("Um mundo de historias para explorar",25,60);
-for(let s=0;s<W+H-1;s++)for(let x=0;x<W;x++){const y=s-x;if(y<0||y>=H)continue;diamond(x,y,(x+y)%2?"#b89a82":"#c6a88c");}
-if(hover&&inside(hover.x,hover.y)&&!blocked.has(key(hover)))diamond(hover.x,hover.y,"#d7c6a2","#f9d995");
-const entities=[...ITEMS.map(i=>({sort:i.x+i.y,draw:()=>furniture(i)})),{sort:player.x+player.y,draw:()=>avatar(player.x,player.y,moving?walk:0,facing)}];entities.sort((a,b)=>a.sort-b.sort).forEach(e=>e.draw());
-rect(0,498,800,42,"#242438");ctx.font="13px monospace";ctx.fillStyle="#e4d7c8";ctx.fillText("Clique no piso para andar  •  Clique nos objetos para explorar  •  WASD / setas",18,523);
-if(t-last>170&&route.length){const next=route.shift()!;const dx=next.x-player.x,dy=next.y-player.y;facing=dx>0?"se":dx<0?"nw":dy>0?"sw":"ne";player=next;last=t;walk=(walk+1)%4;moving=route.length>0;}}
-frame=requestAnimationFrame(draw);
-return {reset(){player={...START};route=[];walk=0;moving=false;},destroy(){alive=false;cancelAnimationFrame(frame);canvas.removeEventListener("pointerdown",click);canvas.removeEventListener("pointermove",pointer);window.removeEventListener("keydown",move);canvas.remove();}};
+import { avatarFrame, type Facing } from "./avatarSprite";
+import { W, H, ITEMS, START, blocked, inside, type Item } from "./world";
+
+type Point = { x: number; y: number };
+type Screen = { x: number; y: number };
+const TW = 48, TH = 24, SPEED = 3.6;
+const ORIGIN = { x: 400, y: 110 };
+const key = (p: Point) => p.x + "," + p.y;
+const iso = (x: number, y: number): Screen => ({
+  x: ORIGIN.x + (x - y) * TW / 2,
+  y: ORIGIN.y + (x + y) * TH / 2
+});
+const canvas = document.createElement("canvas");
+canvas.width = 800;
+canvas.height = 540;
+canvas.style.cssText = "width:100%;height:100%;object-fit:contain;image-rendering:pixelated;touch-action:none;display:block";
+const ctx = canvas.getContext("2d")!;
+ctx.imageSmoothingEnabled = false;
+
+function rect(x: number, y: number, w: number, h: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+}
+function polygon(points: Screen[], fill: string, stroke = "#352b3e") {
+  ctx.beginPath();
+  ctx.moveTo(Math.round(points[0].x), Math.round(points[0].y));
+  for (const p of points.slice(1)) ctx.lineTo(Math.round(p.x), Math.round(p.y));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+function tile(x: number, y: number, color: string) {
+  const p = iso(x, y);
+  polygon([{x:p.x,y:p.y},{x:p.x+24,y:p.y+12},{x:p.x,y:p.y+24},{x:p.x-24,y:p.y+12}],color,"#806e76");
+}
+function findPath(start: Point, end: Point): Point[] {
+  if (!inside(end.x,end.y) || blocked.has(key(end))) return [];
+  const queue: Point[] = [start];
+  const previous = new Map<string,Point|null>([[key(start),null]]);
+  for (let i=0;i<queue.length;i++) {
+    const p=queue[i];
+    if (key(p)===key(end)) break;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const n={x:p.x+dx,y:p.y+dy};
+      if (inside(n.x,n.y) && !blocked.has(key(n)) && !previous.has(key(n))) {
+        previous.set(key(n),p);queue.push(n);
+      }
+    }
+  }
+  if (!previous.has(key(end))) return [];
+  const result:Point[]=[];
+  let current:Point|null=end;
+  while (current && key(current)!==key(start)) {
+    result.unshift(current);
+    current=previous.get(key(current))??null;
+  }
+  return result;
+}
+function furniture(item: Item, player: Point) {
+  // Every object uses the exact same tile anchor as the floor.
+  const p=iso(item.x,item.y);
+  const foot={x:p.x,y:p.y+12};
+  const top={x:foot.x,y:foot.y-38};
+  if(item.kind==="shelf") {
+    // The bookcase faces the character: choose the visible isometric side
+    // according to the avatar's relative position, not the screen camera.
+    const faceX=player.x-item.x, faceY=player.y-item.y;
+    const towardX=Math.abs(faceX)>=Math.abs(faceY);
+    const frontOnRight=towardX ? faceX>=0 : faceY<0;
+    const left={x:top.x-20,y:top.y+10}, right={x:top.x+20,y:top.y+10};
+    const back={x:top.x,y:top.y};
+    const near={x:top.x,y:top.y+20};
+    const base=(q:Screen)=>({x:q.x,y:q.y+38});
+    polygon([back,right,near,left],"#b98766");
+    // Side panels with real volume along the isometric axes.
+    polygon([frontOnRight?right:left,near,base(near),base(frontOnRight?right:left)],"#65435b");
+    polygon([back,frontOnRight?left:right,base(frontOnRight?left:right),base(back)],"#81536a");
+    const a=frontOnRight?right:left;
+    const b=near;
+    polygon([a,b,base(b),base(a)],"#ae765e","#30263b");
+    // Books follow the perspective of the chosen face.
+    for(let row=0;row<3;row++){
+      for(let col=0;col<5;col++){
+        const t=(col+0.5)/5;
+        const xx=a.x+(b.x-a.x)*t;
+        const yy=a.y+(b.y-a.y)*t+5+row*10;
+        rect(xx-2,yy,3,7,["#e9c080","#79b5ad","#d889a3","#e7db91","#7e9ac7"][(col+row)%5]);
+      }
+    }
+  } else if(item.kind==="desk") {
+    const a={x:p.x,y:p.y-9},b={x:p.x+20,y:p.y+1},c={x:p.x,y:p.y+11},d={x:p.x-20,y:p.y+1};
+    rect(p.x-13,p.y+8,4,18,"#68435a");rect(p.x+10,p.y+8,4,18,"#68435a");
+    polygon([a,b,c,d],"#d9a16d");
+    polygon([d,c,{x:c.x,y:c.y+5},{x:d.x,y:d.y+5}],"#88556a");
+    polygon([b,c,{x:c.x,y:c.y+5},{x:b.x,y:b.y+5}],"#a86c60");
+  } else if(item.kind==="portal") {
+    rect(foot.x-13,foot.y-42,26,42,"#382e53");
+    rect(foot.x-10,foot.y-39,20,35,"#8a65ac");
+    rect(foot.x-6,foot.y-34,12,27,"#65c3ba");
+    rect(foot.x-3,foot.y-30,6,20,"#a0f2d8");
+  } else {
+    rect(foot.x-3,foot.y-6,6,16,"#8b6654");
+    rect(foot.x-13,foot.y-25,26,21,"#376f60");
+    rect(foot.x-9,foot.y-31,18,18,"#64a17b");
+  }
+}
+function drawAvatar(pos:Point,face:Facing,phase:number) {
+  const p=iso(pos.x,pos.y);
+  // Pixel shadow attached to the same floor position.
+  rect(p.x-11,p.y+11,22,4,"#6f626b");
+  const frame=avatarFrame(face,phase);
+  ctx.drawImage(frame,Math.round(p.x-20),Math.round(p.y-55),40,72);
+}
+export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
+  host.appendChild(canvas);
+  let player:Point={...START}, destination:Point={...START}, route:Point[]=[];
+  let hover:Point|null=null, facing:Facing="se", moving=false;
+  let distanceWalked=0, lastTime=0, raf=0, alive=true;
+  function pick(clientX:number,clientY:number):Point {
+    const bounds=canvas.getBoundingClientRect();
+    const scale=Math.min(bounds.width/800,bounds.height/540);
+    const ox=(bounds.width-800*scale)/2,oy=(bounds.height-540*scale)/2;
+    const sx=(clientX-bounds.left-ox)/scale-ORIGIN.x;
+    const sy=(clientY-bounds.top-oy)/scale-ORIGIN.y-12;
+    const a=sx/24,b=sy/12;
+    return {x:Math.floor((a+b)/2+0.5),y:Math.floor((b-a)/2+0.5)};
+  }
+  function walkTo(target:Point) {
+    // Route from the next reserved tile, so mid-walk clicks never teleport.
+    const start=moving?destination:{x:Math.round(player.x),y:Math.round(player.y)};
+    const next=findPath(start,target);
+    if (key(start)===key(target)) {route=[];return;}
+    if (next.length) route=next;
+  }
+  function click(e:PointerEvent) {
+    const p=pick(e.clientX,e.clientY);
+    const item=ITEMS.find(i=>i.x===p.x&&i.y===p.y);
+    if(item){onInteract(item);return;}
+    walkTo(p);
+  }
+  function pointer(e:PointerEvent){hover=pick(e.clientX,e.clientY);}
+  function keydown(e:KeyboardEvent) {
+    if(["INPUT","TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+    const dirs:Record<string,Point>={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0}};
+    const d=dirs[e.key.toLowerCase()]??dirs[e.key];
+    if(!d)return;
+    e.preventDefault();
+    const base=moving?destination:{x:Math.round(player.x),y:Math.round(player.y)};
+    walkTo({x:base.x+d.x,y:base.y+d.y});
+  }
+  canvas.addEventListener("pointerdown",click);
+  canvas.addEventListener("pointermove",pointer);
+  window.addEventListener("keydown",keydown);
+  function update(dt:number) {
+    let remaining=dt*SPEED;
+    while(remaining>0) {
+      if(!moving) {
+        const next=route.shift();
+        if(!next)break;
+        destination=next;
+        const dx=destination.x-player.x,dy=destination.y-player.y;
+        facing=dx>0?"se":dx<0?"nw":dy>0?"sw":"ne";
+        moving=true;
+      }
+      const dx=destination.x-player.x,dy=destination.y-player.y;
+      const dist=Math.hypot(dx,dy);
+      if(dist<0.0001){player={...destination};moving=false;continue;}
+      const step=Math.min(remaining,dist);
+      player.x+=dx/dist*step;
+      player.y+=dy/dist*step;
+      distanceWalked+=step;
+      remaining-=step;
+      if(step>=dist-0.0001){player={...destination};moving=false;}
+    }
+  }
+  function draw(time:number) {
+    if(!alive)return;
+    raf=requestAnimationFrame(draw);
+    const dt=Math.min((time-lastTime)/1000||0,0.05);
+    lastTime=time;
+    update(dt);
+    ctx.clearRect(0,0,800,540);
+    rect(0,0,800,540,"#19192b");
+    rect(0,0,800,105,"#27263e");
+    rect(0,105,800,4,"#d4a16f");
+    ctx.font="bold 18px monospace";ctx.fillStyle="#f1d7aa";ctx.fillText("BIBLIOTECA CENTRAL",25,38);
+    ctx.font="12px monospace";ctx.fillStyle="#a9a7c4";ctx.fillText("Um mundo de historias para explorar",25,60);
+    for(let s=0;s<W+H-1;s++)for(let x=0;x<W;x++){
+      const y=s-x;if(y>=0&&y<H)tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");
+    }
+    if(hover&&inside(hover.x,hover.y)&&!blocked.has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
+    const entities=[
+      ...ITEMS.map(item=>({depth:item.x+item.y+0.01,render:()=>furniture(item,player)})),
+      {depth:player.x+player.y+0.02,render:()=>drawAvatar(player,facing,moving?Math.floor(distanceWalked*7)%4:0)}
+    ];
+    entities.sort((a,b)=>a.depth-b.depth).forEach(e=>e.render());
+    rect(0,498,800,42,"#242438");
+    ctx.font="13px monospace";ctx.fillStyle="#e4d7c8";
+    ctx.fillText("Clique para andar • Clique nos objetos • WASD / setas",18,523);
+  }
+  raf=requestAnimationFrame(draw);
+  return {
+    reset(){player={...START};destination={...START};route=[];moving=false;distanceWalked=0;},
+    destroy(){alive=false;cancelAnimationFrame(raf);canvas.removeEventListener("pointerdown",click);canvas.removeEventListener("pointermove",pointer);window.removeEventListener("keydown",keydown);canvas.remove();}
+  };
 }
