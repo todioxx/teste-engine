@@ -1,6 +1,6 @@
 import { avatarFrame, type Facing } from "./avatarSprite";
 import { FLOOR_TILE_DATA } from "./floorTile";
-import { W, H, ITEMS, START, occupied, cells, dimensions, rotateItem, moveItem, addItem, deleteItem, inside, type Item } from "./world";
+import { W, H, ITEMS, START, occupied, cells, dimensions, rotateItem, moveItem, addItem, addItemAt, previewItem, deleteItem, canPlace, inside, type Item } from "./world";
 
 type Point = { x: number; y: number };
 type Screen = { x: number; y: number };
@@ -209,6 +209,7 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
   let player:Point={...START}, destination:Point={...START}, route:Point[]=[];
   let hover:Point|null=null, facing:Facing="se", moving=false;
   let selectedId:string|null=null;
+  let placementKind:Item["kind"]|null=null;
   let distanceWalked=0, lastTime=0, raf=0, alive=true;
   function pick(clientX:number,clientY:number):Point {
     const bounds=canvas.getBoundingClientRect();
@@ -228,6 +229,12 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
   }
   function click(e:PointerEvent) {
     const p=pick(e.clientX,e.clientY);
+    if(placementKind){
+      const placed=addItemAt(placementKind,p.x,p.y);
+      if(placed){selectedId=placed.id;placementKind=null;onInteract({...placed,title:"Objeto inserido",text:"O objeto foi colocado na posição escolhida."});}
+      else{onInteract({id:"preview",x:p.x,y:p.y,kind:placementKind,width:1,depth:1,rotation:0,title:"Posição inválida",text:"A prévia vermelha indica uma área ocupada ou fora da sala."});}
+      return;
+    }
     const item=ITEMS.find(i=>cells(i).some(c=>c.x===p.x&&c.y===p.y));
     if(item){
       selectedId=item.id;
@@ -248,6 +255,7 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
   function keydown(e:KeyboardEvent) {
     if(["INPUT","TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
     const dirs:Record<string,Point>={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0}};
+    if(e.key==="Escape"){placementKind=null;selectedId=null;return;}
     const d=dirs[e.key.toLowerCase()]??dirs[e.key];
     if(!d)return;
     e.preventDefault();
@@ -295,6 +303,12 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
     drawRoomFloor();
     if(hover&&inside(hover.x,hover.y)&&!occupied().has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
     const selected=ITEMS.find(i=>i.id===selectedId);
+    if(placementKind&&hover&&inside(hover.x,hover.y)){
+      const ghost=previewItem(placementKind,hover.x,hover.y);
+      const valid=canPlace(ghost);
+      for(const c of cells(ghost)){const q=iso(c.x,c.y);polygon([{x:q.x,y:q.y},{x:q.x+24,y:q.y+12},{x:q.x,y:q.y+24},{x:q.x-24,y:q.y+12}],valid?"rgba(90,220,130,0.30)":"rgba(240,70,70,0.30)",valid?"#72ed9a":"#ff7777");}
+      ctx.save();ctx.globalAlpha=0.62;furniture(ghost,player);ctx.restore();
+    }
     if(selected){for(const c of cells(selected)){const q=iso(c.x,c.y);polygon([{x:q.x,y:q.y},{x:q.x+24,y:q.y+12},{x:q.x,y:q.y+24},{x:q.x-24,y:q.y+12}],"rgba(255,220,110,0.22)","#ffe08a");}}
     const entities=[
       ...ITEMS.map(item=>({depth:Math.max(...cells(item).map(c=>c.x+c.y))+0.01,render:()=>furniture(item,player)})),
@@ -307,9 +321,10 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
   }
   raf=requestAnimationFrame(draw);
   return {
-    addFurniture(kind:Item["kind"]){const item=addItem(kind);if(item){selectedId=item.id;onInteract({...item,title:"Móvel adicionado",text:"Clique em outra casa do piso para posicionar."});}return item;},
+    addFurniture(kind:Item["kind"]){placementKind=kind;selectedId=null;onInteract({id:"preview",x:0,y:0,kind,width:1,depth:1,rotation:0,title:"Escolha onde colocar",text:"Mova o cursor sobre o piso para ver a prévia. Clique para confirmar ou pressione Esc para cancelar."});return true;},
+    cancelPlacement(){placementKind=null;},
     deleteSelected(){if(!selectedId)return false;const id=selectedId;selectedId=null;const ok=deleteItem(id);if(ok)onInteract({id,x:0,y:0,kind:"plant",width:1,depth:1,rotation:0,title:"Móvel removido",text:"O objeto foi removido da sala."});return ok;},
-    clearSelection(){selectedId=null;},
+    clearSelection(){selectedId=null;placementKind=null;},
     getSelected(){return ITEMS.find(i=>i.id===selectedId)??null;},
     rotate(id:string){return rotateItem(id);},
     moveFurniture(id:string,x:number,y:number){return moveItem(id,x,y);},
