@@ -6,3 +6,10 @@
 button{border:3px solid #171827;border-radius:0;box-shadow:3px 3px 0 #090a13;font-weight:800}
 button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #090a13}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+
+.editor-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0;padding:12px;background:#272638;border:2px solid #51475d}
+.editor-toolbar button{width:auto;margin:0;padding:9px 12px;font-size:12px}
+.toolbar-label{font:700 10px monospace;letter-spacing:1px;color:#bca9dc}
+.toolbar-divider{width:1px;height:28px;background:#62566e;margin:0 5px}
+.editor-toolbar .danger{background:#733b50;border-color:#291d30}
+@media(max-width:600px){.editor-toolbar button{flex:1 1 42%}.toolbar-divider{display:none}}
