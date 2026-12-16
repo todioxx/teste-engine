@@ -17,6 +17,16 @@ canvas.height = 540;
 canvas.style.cssText = "width:100%;height:100%;object-fit:contain;image-rendering:pixelated;touch-action:none;display:block";
 const ctx = canvas.getContext("2d")!;
 const floorTileImage = new Image();
+let floorTexture: CanvasPattern | null = null;
+floorTileImage.onload = () => {
+  const texture = document.createElement("canvas");
+  texture.width = 32;
+  texture.height = 24;
+  const textureContext = texture.getContext("2d")!;
+  textureContext.imageSmoothingEnabled = false;
+  textureContext.drawImage(floorTileImage, 32, 18, 32, 24, 0, 0, 32, 24);
+  floorTexture = ctx.createPattern(texture, "repeat");
+};
 floorTileImage.src = FLOOR_TILE_DATA;
 ctx.imageSmoothingEnabled = false;
 
@@ -39,6 +49,58 @@ function tile(x: number, y: number, color: string) {
   const p = iso(x, y);
   polygon([{x:p.x,y:p.y},{x:p.x+24,y:p.y+12},{x:p.x,y:p.y+24},{x:p.x-24,y:p.y+12}],color,"#806e76");
 }
+function drawRoomFloor() {
+  const top = iso(0, 0);
+  const right = iso(W, 0);
+  const bottom = iso(W, H);
+  const left = iso(0, H);
+  const thickness = 9;
+
+  polygon(
+    [right, bottom, {x:bottom.x,y:bottom.y+thickness}, {x:right.x,y:right.y+thickness}],
+    "#8e7966",
+    "#302b31"
+  );
+  polygon(
+    [left, bottom, {x:bottom.x,y:bottom.y+thickness}, {x:left.x,y:left.y+thickness}],
+    "#a38b70",
+    "#302b31"
+  );
+
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y);
+  ctx.lineTo(right.x, right.y);
+  ctx.lineTo(bottom.x, bottom.y);
+  ctx.lineTo(left.x, left.y);
+  ctx.closePath();
+  ctx.fillStyle = floorTexture ?? "#d9c59e";
+  ctx.fill();
+  ctx.strokeStyle = "#3a3036";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y);
+  ctx.lineTo(right.x, right.y);
+  ctx.lineTo(bottom.x, bottom.y);
+  ctx.lineTo(left.x, left.y);
+  ctx.closePath();
+  ctx.clip();
+
+  for (let i = 0; i < 115; i++) {
+    const gx = (i * 47) % 480;
+    const gy = (i * 29) % 228;
+    const px = 160 + gx;
+    const py = 110 + gy;
+    ctx.fillStyle = i % 3 === 0
+      ? "rgba(120,91,65,0.10)"
+      : "rgba(255,239,202,0.12)";
+    ctx.fillRect(px, py, 2, 1);
+  }
+  ctx.restore();
+}
+
 function findPath(start: Point, end: Point): Point[] {
   const blocked = occupied();
   if (!inside(end.x,end.y) || blocked.has(key(end))) return [];
@@ -236,15 +298,7 @@ export function startEngine(host:HTMLElement,onInteract:(item:Item)=>void) {
     rect(0,105,800,4,"#d4a16f");
     ctx.font="bold 18px monospace";ctx.fillStyle="#f1d7aa";ctx.fillText("BIBLIOTECA CENTRAL",25,38);
     ctx.font="12px monospace";ctx.fillStyle="#a9a7c4";ctx.fillText("Um mundo de historias para explorar",25,60);
-    for(let s=0;s<W+H-1;s++)for(let x=0;x<W;x++){
-      const y=s-x;if(y<0||y>=H)continue;
-      const p=iso(x,y);
-      if(floorTileImage.complete&&floorTileImage.naturalWidth>0){
-        // O asset tem margens transparentes: ampliamos para que a area visivel
-        // cubra exatamente o losango e sobreponha a borda sem deixar frestas.
-        ctx.drawImage(floorTileImage,Math.round(p.x-31),Math.round(p.y-7),63,37);
-      }else{tile(x,y,(x+y)%2?"#b89a82":"#c6a88c");}
-    }
+    drawRoomFloor();
     if(hover&&inside(hover.x,hover.y)&&!occupied().has(key(hover)))tile(hover.x,hover.y,"#d7c6a2");
     const selected=ITEMS.find(i=>i.id===selectedId);
     if(selected){for(const c of cells(selected)){const q=iso(c.x,c.y);polygon([{x:q.x,y:q.y},{x:q.x+24,y:q.y+12},{x:q.x,y:q.y+24},{x:q.x-24,y:q.y+12}],"rgba(255,220,110,0.22)","#ffe08a");}}
