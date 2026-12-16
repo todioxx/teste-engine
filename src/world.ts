@@ -1,14 +1,20 @@
-export type Item = { x:number; y:number; kind:"shelf"|"desk"|"portal"|"plant"; title:string; text:string };
-export const W=10, H=9;
-export const START={x:5,y:6};
+export type Point={x:number;y:number};
+export type Direction=0|1|2|3;
+export type Item={id:string;x:number;y:number;kind:"shelf"|"desk"|"portal"|"plant";width:number;depth:number;rotation:Direction;title:string;text:string};
+export const W=10,H=9,START:Point={x:5,y:6};
 export const ITEMS:Item[]=[
- {x:1,y:1,kind:"shelf",title:"Estante de aventuras",text:"Em breve: desafios inspirados nos livros de aventura."},
- {x:2,y:1,kind:"shelf",title:"Estante de mistérios",text:"Em breve: enigmas e pistas literárias."},
- {x:7,y:1,kind:"shelf",title:"Estante de fantasia",text:"Em breve: portais para universos fantásticos."},
- {x:8,y:1,kind:"shelf",title:"Estante de histórias",text:"Em breve: encontros com personagens dos livros."},
- {x:4,y:4,kind:"desk",title:"Mesa de leitura",text:"Um espaço para descobrir novas leituras."},
- {x:7,y:5,kind:"plant",title:"Jardim de palavras",text:"Um cantinho para descansar entre aventuras."},
- {x:5,y:1,kind:"portal",title:"Portal dos livros",text:"As atividades literárias serão acessadas por aqui."}
+ {id:"adventure",x:1,y:1,kind:"shelf",width:2,depth:1,rotation:0,title:"Estante de aventuras",text:"Em breve: desafios de aventura."},
+ {id:"mystery",x:4,y:1,kind:"shelf",width:2,depth:1,rotation:0,title:"Estante de mistérios",text:"Em breve: enigmas literários."},
+ {id:"fantasy",x:8,y:2,kind:"shelf",width:2,depth:1,rotation:1,title:"Estante de fantasia",text:"Em breve: portais de fantasia."},
+ {id:"stories",x:8,y:5,kind:"shelf",width:2,depth:1,rotation:1,title:"Estante de histórias",text:"Em breve: personagens dos livros."},
+ {id:"table",x:4,y:4,kind:"desk",width:2,depth:2,rotation:0,title:"Mesa de leitura",text:"Um espaço para descobrir novas leituras."},
+ {id:"garden",x:7,y:7,kind:"plant",width:1,depth:1,rotation:0,title:"Jardim de palavras",text:"Um cantinho para descansar."},
+ {id:"portal",x:7,y:1,kind:"portal",width:1,depth:1,rotation:0,title:"Portal dos livros",text:"As atividades literárias serão acessadas por aqui."}
 ];
-export const blocked=new Set(ITEMS.map(i=>i.x+","+i.y));
 export const inside=(x:number,y:number)=>x>=0&&y>=0&&x<W&&y<H;
+export function dimensions(item:Item){return item.rotation%2?{w:item.depth,h:item.width}:{w:item.width,h:item.depth};}
+export function cells(item:Item):Point[]{const {w,h}=dimensions(item);const out:Point[]=[];for(let dx=0;dx<w;dx++)for(let dy=0;dy<h;dy++)out.push({x:item.x+dx,y:item.y+dy});return out;}
+export function occupied(items:Item[]=ITEMS){return new Set(items.flatMap(i=>cells(i).map(p=>p.x+","+p.y)));}
+export function canPlace(item:Item,items:Item[]=ITEMS){const other=occupied(items.filter(i=>i.id!==item.id));return cells(item).every(p=>inside(p.x,p.y)&&!other.has(p.x+","+p.y)&&!(p.x===START.x&&p.y===START.y));}
+export function rotateItem(id:string){const item=ITEMS.find(i=>i.id===id);if(!item)return false;const old=item.rotation;item.rotation=((old+1)%4) as Direction;if(!canPlace(item)){item.rotation=old;return false;}return true;}
+export function moveItem(id:string,x:number,y:number){const item=ITEMS.find(i=>i.id===id);if(!item)return false;const old={x:item.x,y:item.y};item.x=x;item.y=y;if(!canPlace(item)){Object.assign(item,old);return false;}return true;}
